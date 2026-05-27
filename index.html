@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>$LOADING | Tactical Game Terminal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Share+Tech+Mono&family=Rajdhani:wght@500;700&display=swap"
+        rel="stylesheet">
+
+    <style>
+        :root {
+            --bg-deep: #020202;
+            --text-main: #e0e0e0;
+            --text-muted: #666666;
+            --accent-red: #a30000;
+            --accent-glow: rgba(163, 0, 0, 0.6);
+            --metal-light: #e6e6e6;
+            --metal-mid: #8c8c8c;
+            --metal-dark: #333333;
+        }
+
+        * { box-sizing: border-box; cursor: crosshair !important; scroll-behavior: smooth; }
+
+        body {
+            background-color: var(--bg-deep);
+            color: var(--text-main);
+            font-family: 'Share Tech Mono', monospace;
+            overflow-x: hidden;
+            margin: 0;
+        }
+
+        .screen-overlay {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            pointer-events: none; z-index: 9999;
+        }
+        .screen-overlay::before {
+            content: ""; position: absolute; inset: 0;
+            background: url('https://grainy-gradients.vercel.app/noise.svg');
+            opacity: 0.15; mix-blend-mode: overlay;
+        }
+        .screen-overlay::after {
+            content: ""; position: absolute; inset: 0;
+            background: linear-gradient(rgba(18,16,16,0) 50%, rgba(0,0,0,0.25) 50%);
+            background-size: 100% 4px;
+            animation: flicker 0.15s infinite;
+        }
+        @keyframes flicker { 0% { opacity: 0.95; } 100% { opacity: 1; } }
+
+        .vignette {
+            position: fixed; inset: 0; pointer-events: none; z-index: 9998;
+            background: radial-gradient(circle at center, transparent 40%, rgba(0,0,0,0.9) 100%);
+        }
+
+        .font-cinematic { font-family: 'Cinzel', serif; letter-spacing: 10px; }
+        .font-hud { font-family: 'Rajdhani', sans-serif; letter-spacing: 3px; text-transform: uppercase; }
+        .micro-text { font-size: 0.55rem; letter-spacing: 4px; color: var(--text-muted); text-transform: uppercase; }
+
+        .glitch-text { position: relative; display: inline-block; }
+        .glitch-text::before, .glitch-text::after {
+            content: attr(data-text); position: absolute; top: 0; left: 0; width: 100%; opacity: 0.8;
+        }
+        .glitch-text::before { left: 2px; text-shadow: -1px 0 red; animation: glitch 2s infinite linear alternate-reverse; }
+        .glitch-text::after { left: -2px; text-shadow: -1px 0 blue; animation: glitch 3s infinite linear alternate-reverse; }
+        @keyframes glitch {
+            0% { clip-path: inset(20% 0 80% 0); } 20% { clip-path: inset(60% 0 10% 0); }
+            40% { clip-path: inset(40% 0 50% 0); } 60% { clip-path: inset(80% 0 5% 0); }
+            80% { clip-path: inset(10% 0 70% 0); } 100% { clip-path: inset(30% 0 20% 0); }
+        }
+
+        .silver-frame {
+            position: relative; background: rgba(10,10,10,0.75); backdrop-filter: blur(8px);
+            border: 1px solid var(--metal-dark);
+            box-shadow: inset 0 0 30px rgba(0,0,0,0.9), 0 10px 20px rgba(0,0,0,0.8);
+        }
+        .silver-frame::before {
+            content: ''; position: absolute; top: -1px; left: 0; width: 100%; height: 2px;
+            background: linear-gradient(90deg, transparent, var(--metal-light), var(--metal-mid), transparent);
+        }
+        .silver-frame::after {
+            content: ''; position: absolute; bottom: -1px; left: 0; width: 100%; height: 1px;
+            background: linear-gradient(90deg, transparent, var(--metal-mid), transparent);
+        }
+
+        .bracket-tl, .bracket-tr, .bracket-bl, .bracket-br {
+            position: absolute; width: 20px; height: 20px; border: 2px solid var(--metal-mid); transition: 0.3s;
+        }
+        .bracket-tl { top: -2px; left: -2px; border-right: none; border-bottom: none; }
+        .bracket-tr { top: -2px; right: -2px; border-left: none; border-bottom: none; }
+        .bracket-bl { bottom: -2px; left: -2px; border-right: none; border-top: none; }
+        .bracket-br { bottom: -2px; right: -2px; border-left: none; border-top: none; }
+        .silver-frame:hover .bracket-tl { top: -6px; left: -6px; border-color: var(--metal-light); }
+        .silver-frame:hover .bracket-tr { top: -6px; right: -6px; border-color: var(--metal-light); }
+        .silver-frame:hover .bracket-bl { bottom: -6px; left: -6px; border-color: var(--metal-light); }
+        .silver-frame:hover .bracket-br { bottom: -6px; right: -6px; border-color: var(--metal-light); }
+
+        .screw { position: absolute; width: 4px; height: 4px; background: #555; border-radius: 50%; box-shadow: inset 1px 1px 2px #000; }
+        .screw.tl { top: 6px; left: 6px; } .screw.tr { top: 6px; right: 6px; }
+        .screw.bl { bottom: 6px; left: 6px; } .screw.br { bottom: 6px; right: 6px; }
+
+        .btn-silver {
+            position: relative; display: inline-flex; align-items: center; justify-content: center;
+            padding: 12px 24px; font-family: 'Rajdhani', sans-serif; font-weight: 700; font-size: 0.9rem;
+            letter-spacing: 4px; text-transform: uppercase; color: var(--metal-light);
+            background: linear-gradient(180deg, #1f1f1f 0%, #0a0a0a 100%);
+            border: 1px solid var(--metal-mid); overflow: hidden;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), 0 5px 10px rgba(0,0,0,0.5);
+            transition: all 0.3s cubic-bezier(0.4,0,0.2,1);
+        }
+        .btn-silver:hover {
+            color: #fff; border-color: #fff;
+            background: linear-gradient(180deg, #333 0%, #111 100%);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.4), 0 0 15px rgba(255,255,255,0.2);
+            transform: translateY(-2px);
+        }
+        .btn-silver::before {
+            content: ''; position: absolute; top: 0; left: -100%; width: 50%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+            transform: skewX(-25deg); transition: left 0.5s;
+        }
+        .btn-silver:hover::before { left: 150%; }
+        .btn-accent { border-color: var(--accent-red); color: white; background: linear-gradient(180deg, #3a0000 0%, #1a0000 100%); }
+        .btn-accent:hover { border-color: #ff3333; box-shadow: 0 0 20px var(--accent-glow); }
+
+        .bg-grid {
+            background-image: linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+            background-size: 30px 30px;
+        }
+        .bg-dots { background-image: radial-gradient(rgba(255,255,255,0.05) 1px, transparent 1px); background-size: 20px 20px; }
+        .bg-stripes { background: repeating-linear-gradient(45deg, #050505, #050505 5px, #080808 5px, #080808 10px); }
+
+        .game-divider {
+            width: 100%; height: 30px; position: relative; background: #0a0a0a;
+            border-top: 1px solid var(--metal-dark); border-bottom: 1px solid var(--metal-dark);
+            display: flex; align-items: center; overflow: hidden;
+        }
+        .game-divider::before {
+            content: ''; position: absolute; left: 0; width: 100%; height: 2px;
+            background: repeating-linear-gradient(90deg, var(--metal-mid) 0, var(--metal-mid) 10px, transparent 10px, transparent 20px);
+        }
+        .divider-text {
+            position: absolute; left: 100%; white-space: nowrap; font-size: 0.6rem;
+            letter-spacing: 8px; color: var(--metal-mid); animation: marquee 25s linear infinite;
+        }
+        @keyframes marquee { 0% { left: 100%; } 100% { left: -100%; } }
+
+        .barcode {
+            background: repeating-linear-gradient(90deg, #fff 0, #fff 2px, transparent 2px, transparent 4px, #fff 4px, #fff 5px, transparent 5px, transparent 8px);
+            height: 15px; width: 80px; opacity: 0.5;
+        }
+
+        .pulse-dot {
+            width: 6px; height: 6px; background: red; border-radius: 50%;
+            box-shadow: 0 0 10px red; animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+        @keyframes slide { from { left: -25%; } to { left: 100%; } }
+        @keyframes scan { from { top: -5%; } to { top: 105%; } }
+    </style>
+</head>
+
+<body>
+    <div class="screen-overlay"></div>
+    <div class="vignette"></div>
+
+    <!-- ================= NAV ================= -->
+    <nav class="fixed top-0 left-0 w-full z-50 bg-gradient-to-b from-black to-transparent pt-6 pb-12 px-8 flex flex-col md:flex-row justify-between items-center border-b border-[#222]">
+        <div class="hidden md:flex flex-col gap-1 w-1/3">
+            <span class="micro-text">UPLINK STATUS: <span class="text-green-500">SECURE</span></span>
+            <span class="micro-text">MEM. ALLOCATION: 1048 TB</span>
+            <span class="micro-text text-red-500 flex items-center gap-2"><div class="pulse-dot"></div> OVERRIDE ENABLED</span>
+        </div>
+        <ul class="flex gap-8 list-none m-0 p-0 font-hud text-lg z-10 w-1/3 justify-center">
+            <li><a href="#lore" class="relative text-gray-500 hover:text-white transition group">
+                <span class="absolute -top-4 left-1/2 -translate-x-1/2 text-[8px] text-white opacity-0 group-hover:opacity-100 transition">▼</span>
+                CONTINUE</a></li>
+            <li><a href="#generator" class="relative text-gray-500 hover:text-white transition group">
+                <span class="absolute -top-4 left-1/2 -translate-x-1/2 text-[8px] text-white opacity-0 group-hover:opacity-100 transition">▼</span>
+                NEW_GAME</a></li>
+            <li><a href="#how-to-use" class="relative text-gray-500 hover:text-white transition group">
+                <span class="absolute -top-4 left-1/2 -translate-x-1/2 text-[8px] text-white opacity-0 group-hover:opacity-100 transition">▼</span>
+                OPTIONS</a></li>
+        </ul>
+        <div class="hidden md:flex flex-col items-end gap-1 w-1/3">
+            <span class="micro-text" id="sys-time">00:00:00:00</span>
+            <span class="micro-text">COORD: 34.0522° N, 118.2437° W</span>
+            <div class="barcode mt-1"></div>
+        </div>
+    </nav>
+
+    <!-- ================= HERO ================= -->
+    <section class="relative min-h-screen flex flex-col justify-center items-center bg-[#020202] px-6 pt-32 pb-20 z-10 bg-grid">
+        <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-[radial-gradient(circle,rgba(255,255,255,0.03)_0%,transparent_70%)] pointer-events-none"></div>
+
+        <div class="text-center mb-12 relative z-10">
+            <div class="flex items-center justify-center gap-4 mb-6 opacity-60">
+                <div class="w-12 h-[1px] bg-white"></div>
+                <h2 class="micro-text !text-white">TACTICAL ENGINE V.4.0.1</h2>
+                <div class="w-12 h-[1px] bg-white"></div>
+            </div>
+            <h1 class="text-6xl md:text-8xl lg:text-[10rem] font-cinematic text-transparent bg-clip-text bg-gradient-to-b from-white to-gray-600 leading-none mb-2 glitch-text" data-text="$LOADING">
+                $LOADING
+            </h1>
+            <h1 class="text-3xl md:text-5xl font-cinematic text-gray-500 tracking-[15px]">SCREEN</h1>
+            <p class="mt-8 text-red-500 font-hud tracking-[8px] text-sm animate-pulse">GAME LOADING SCREEN</p>
+        </div>
+
+        <!-- CA BOX -->
+        <div class="silver-frame p-8 w-full max-w-3xl mb-10 text-center relative">
+            <div class="bracket-tl"></div><div class="bracket-tr"></div>
+            <div class="bracket-bl"></div><div class="bracket-br"></div>
+            <div class="screw tl"></div><div class="screw tr"></div>
+            <div class="screw bl"></div><div class="screw br"></div>
+            <div class="flex justify-between items-center mb-4 border-b border-[#333] pb-2">
+                <span class="micro-text">SAVE FILE HASH [CA]</span>
+                <span class="micro-text text-green-500">INTEGRITY 100%</span>
+            </div>
+            <div class="flex flex-col md:flex-row items-center justify-center gap-6 bg-black p-4 border border-[#222]">
+                <div class="barcode hidden md:block"></div>
+                <code class="text-sm md:text-lg text-white tracking-widest break-all">5yaUQvv9AUcWyV2v1EDyu5472qFfGBxhNNuLFnh1pump</code>
+                <button onclick="copyCA()" class="btn-silver !py-2 !px-4 !text-[10px]">EXTRACT</button>
+            </div>
+        </div>
+
+        <!-- HERO BUTTONS -->
+        <div class="flex flex-wrap justify-center gap-6 relative z-10">
+            <a href="https://x.com/i/communities/2038720046990844239" class="btn-silver">
+                <span class="mr-3 opacity-50">[X]</span> LOG_DATA
+            </a>
+            <a href="https://dexscreener.com/solana/3F64NjgcKzcGsM3iBtq1D72TJAob6ytXNHDWEZ3bpiXE" class="btn-silver">
+                <span class="mr-3 opacity-50">[DEX]</span> CHART
+            </a>
+            <a href="https://pump.fun/coin/5yaUQvv9AUcWyV2v1EDyu5472qFfGBxhNNuLFnh1pump" class="btn-silver btn-accent">
+                <span class="mr-3 opacity-50 text-white">[PUMP]</span> INITIALIZE_BUY
+            </a>
+        </div>
+    </section>
+
+    <!-- DIVIDER -->
+    <div class="game-divider">
+        <div class="divider-text">/// SYSTEM ARCHIVE /// CLASSIFIED INFORMATION /// LEVEL 5 CLEARANCE REQUIRED ///</div>
+    </div>
+
+    <!-- ================= LORE SECTION ================= -->
+    <section id="lore" class="relative py-32 px-6 bg-[#030303] bg-dots z-10">
+        <div class="max-w-7xl mx-auto grid lg:grid-cols-2 gap-16 items-center">
+
+            <!-- Lore Image -->
+            <div class="silver-frame p-4 h-[500px] md:h-[600px] relative group">
+                <div class="bracket-tl"></div><div class="bracket-tr"></div>
+                <div class="bracket-bl"></div><div class="bracket-br"></div>
+
+                <div class="absolute top-8 left-8 z-10 micro-text text-white bg-black/80 px-2 py-1 border border-[#555]">SUBJECT_REF: 002</div>
+                <div class="absolute bottom-8 right-8 z-10 flex gap-1">
+                    <div class="w-1 h-4 bg-white/50"></div>
+                    <div class="w-1 h-6 bg-white/80"></div>
+                    <div class="w-1 h-3 bg-white/30"></div>
+                </div>
+
+                <!-- Crosshair -->
+                <div class="absolute inset-0 flex items-center justify-center pointer-events-none z-10 opacity-30 group-hover:opacity-100 transition duration-500">
+                    <svg width="100" height="100" viewBox="0 0 100 100" stroke="white" fill="none" stroke-width="1">
+                        <circle cx="50" cy="50" r="40"/>
+                        <path d="M50 0v20M50 100V80M0 50h20M100 50H80"/>
+                    </svg>
+                </div>
+
+                <div class="w-full h-full relative overflow-hidden border border-[#333]">
+                    <img src="images/loadingscreen.jpeg" alt="Lore Subject"
+                        class="w-full h-full object-cover filter grayscale contrast-125 brightness-75 group-hover:grayscale-0 group-hover:scale-105 transition duration-700"
+                        onerror="this.style.display='none'">
+                    <div class="absolute top-0 left-0 w-full h-1 bg-white/20 animate-[scan_3s_linear_infinite] shadow-[0_0_15px_rgba(255,255,255,0.5)]"></div>
+                </div>
+            </div>
+
+            <!-- Lore Text -->
+            <div class="silver-frame p-10 relative">
+                <div class="bracket-tl"></div><div class="bracket-tr"></div>
+                <div class="bracket-bl"></div><div class="bracket-br"></div>
+
+                <h2 class="font-hud text-4xl text-white mb-2">DATABASE ARCHIVE</h2>
+                <div class="micro-text text-green-500 mb-8 border-b border-[#333] pb-4">>> DECRYPTING FILE: TREND.LOG ... SUCCESS</div>
+
+                <div class="font-mono text-sm leading-relaxed text-gray-400 space-y-6">
+                    <p class="border-l-2 border-[#444] pl-4">Eerie RPG interfaces meet corrupted save files. A viral edit trend overtaking social networks, merging nostalgic console-era title screens with dark, cinematic aesthetics. Millions of views generated. The algorithm is infected. Nostalgia meets the void. <span class="font-bold text-white">$LOADING</span> brings this edgy, photorealistic universe to the blockchain. We are building the ultimate dark game lobby. No respawns. Only continuity.</p>
+                </div>
+
+                <div class="mt-10 flex gap-4">
+                    <a href="https://tiktok.com/t/ZP8pBP9nJ/" target="_blank" class="btn-silver !text-[10px]">ACCESS_SOURCE_VIDEO</a>
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- DIVIDER -->
+    <div class="game-divider">
+        <div class="divider-text" style="color:var(--accent-red)">/// WARNING /// BIOMETRIC SCAN REQUIRED /// ENTERING GENERATION ZONE ///</div>
+    </div>
+
+    <!-- ================= GENERATOR ================= -->
+    <section id="generator" class="relative py-32 px-6 bg-[#010101] z-10 bg-stripes">
+        <div class="max-w-7xl mx-auto">
+            <div class="text-center mb-16">
+                <h2 class="font-cinematic text-5xl text-white mb-4">CREATE SAVE FILE</h2>
+                <div class="flex items-center justify-center gap-4">
+                    <div class="w-8 h-[1px] bg-red-600"></div>
+                    <p class="micro-text !text-red-500">UPLOAD ENTITY TO RENDER TITLE SCREEN</p>
+                    <div class="w-8 h-[1px] bg-red-600"></div>
+                </div>
+            </div>
+
+            <div id="prompt-buttons-container" class="flex flex-wrap justify-center gap-4 mb-10"></div>
+
+            <div class="grid md:grid-cols-2 gap-12">
+
+                <!-- Upload -->
+                <div class="silver-frame p-8 min-h-[550px] flex flex-col relative group">
+                    <div class="bracket-tl"></div><div class="bracket-tr"></div>
+                    <div class="bracket-bl"></div><div class="bracket-br"></div>
+
+                    <div class="flex justify-between items-center mb-8 border-b border-[#333] pb-2">
+                        <span class="micro-text">MODULE: INPUT</span>
+                        <span class="micro-text text-[#555]">AWAITING BIOMETRICS</span>
+                    </div>
+
+                    <img id="base-image" class="hidden absolute inset-0 w-full h-full object-cover opacity-20 pointer-events-none" alt="Preview">
+
+                    <div class="flex-1 flex flex-col items-center justify-center gap-6">
+                        <input type="file" id="image-upload" accept="image/*" class="hidden">
+                        <label for="image-upload" class="cursor-pointer relative flex flex-col items-center group/btn z-10">
+                            <div class="w-32 h-32 rounded-full border border-[#444] flex items-center justify-center relative bg-black/50 group-hover/btn:border-white transition-all">
+                                <div class="absolute inset-2 border-[2px] border-dashed border-[#555] rounded-full animate-[spin_15s_linear_infinite] group-hover/btn:border-white"></div>
+                                <div class="absolute inset-4 border-[1px] border-dotted border-red-900 rounded-full animate-[spin_10s_linear_infinite_reverse]"></div>
+                                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" class="text-gray-500 group-hover/btn:text-white transition-colors">
+                                    <path d="M12 4v16m-8-8h16" stroke-linecap="square"/>
+                                </svg>
+                            </div>
+                            <span id="upload-label" class="font-hud mt-6 text-sm text-gray-500 group-hover/btn:text-white tracking-[5px] transition bg-black px-4 py-1 border border-[#333]">SELECT SUBJECT</span>
+                        </label>
+
+                        <div class="w-full px-4">
+                            <label class="micro-text text-gray-500 block mb-2">TITLE TEXT (OPTIONAL)</label>
+                            <input type="text" id="title-input" placeholder="Enter title for the image..."
+                                class="w-full bg-black border border-[#444] px-4 py-3 font-hud text-sm text-white tracking-widest focus:border-red-500 focus:outline-none transition placeholder-gray-600">
+                        </div>
+                    </div>
+
+                    <button id="btn-generate" class="btn-silver btn-accent w-full mt-8 z-10">INITIALIZE ENGINE RENDER</button>
+                </div>
+
+                <!-- Output -->
+                <div class="silver-frame p-8 min-h-[550px] flex flex-col relative bg-black/80 overflow-hidden">
+                    <div class="bracket-tl"></div><div class="bracket-tr"></div>
+                    <div class="bracket-bl"></div><div class="bracket-br"></div>
+
+                    <div class="flex justify-between items-center mb-8 border-b border-[#333] pb-2 z-10">
+                        <span class="micro-text">MODULE: OUTPUT</span>
+                        <span class="micro-text" id="output-status">STANDBY</span>
+                    </div>
+
+                    <div id="ai-placeholder" class="flex-1 flex flex-col items-center justify-center gap-6">
+                        <svg width="80" height="80" viewBox="0 0 24 24" fill="none" stroke="#222" stroke-width="0.5">
+                            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                            <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                            <polyline points="21 15 16 10 5 21"></polyline>
+                        </svg>
+                        <span class="font-hud text-gray-600 tracking-[8px]">NO SIGNAL</span>
+                    </div>
+
+                    <div id="ai-loading" class="hidden flex-1 flex flex-col items-center justify-center z-10 w-full px-8">
+                        <div class="w-full flex justify-between micro-text text-white mb-2">
+                            <span id="loading-text-stage">Compiling Textures...</span>
+                            <span class="animate-pulse">WAIT</span>
+                        </div>
+                        <div class="w-full h-1 bg-[#111] border border-[#333] relative overflow-hidden mb-6">
+                            <div class="absolute top-0 left-0 h-full bg-white w-1/4 animate-[slide_1s_infinite_alternate]"></div>
+                        </div>
+                        <div class="w-full h-24 bg-[#050505] border border-[#222] p-2 font-mono micro-text text-[#444] overflow-hidden flex flex-col justify-end">
+                            <div id="console-logs" class="space-y-1"></div>
+                        </div>
+                    </div>
+
+                    <img id="ai-result-img" alt="Rendered Save" class="hidden absolute inset-0 w-full h-full object-cover z-0 filter brightness-90">
+                    <a id="ai-download-btn" href="#" download="loading-save.png" class="hidden z-10 btn-silver mt-auto w-full bg-black">EXTRACT_SAVE_DATA</a>
+                </div>
+
+            </div>
+        </div>
+    </section>
+
+    <!-- DIVIDER -->
+    <div class="game-divider">
+        <div class="divider-text">/// INSTALLATION PROTOCOL /// ENSURE NETWORK STABILITY /// INSTALLATION PROTOCOL ///</div>
+    </div>
+
+    <!-- ================= HOW TO USE ================= -->
+    <section id="how-to-use" class="relative py-32 px-6 bg-[#020202] z-10">
+        <div class="max-w-7xl mx-auto">
+            <h2 class="font-cinematic text-4xl mb-16 text-center text-white">INSTALL PROTOCOL</h2>
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+
+                <div class="silver-frame p-8 text-center hover:bg-[#111] transition duration-300 relative overflow-hidden group">
+                    <div class="absolute top-0 right-0 p-2 micro-text text-[#333] group-hover:text-white transition">01</div>
+                    <div class="w-12 h-12 mx-auto border border-[#444] rounded-full flex items-center justify-center mb-6 group-hover:border-white group-hover:shadow-[0_0_15px_white] transition">
+                        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+                    </div>
+                    <h4 class="font-hud text-lg tracking-widest text-white border-b border-[#333] pb-2 mb-4">PHANTOM.EXE</h4>
+                    <p class="micro-text leading-relaxed">Download wallet module. Secure local storage keys.</p>
+                </div>
+
+                <div class="silver-frame p-8 text-center hover:bg-[#111] transition duration-300 relative overflow-hidden group">
+                    <div class="absolute top-0 right-0 p-2 micro-text text-[#333] group-hover:text-white transition">02</div>
+                    <div class="w-12 h-12 mx-auto border border-[#444] rounded-full flex items-center justify-center mb-6 group-hover:border-white group-hover:shadow-[0_0_15px_white] transition">
+                        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M12 8v8M8 12h8"/></svg>
+                    </div>
+                    <h4 class="font-hud text-lg tracking-widest text-white border-b border-[#333] pb-2 mb-4">SOL_BRIDGE</h4>
+                    <p class="micro-text leading-relaxed">Transfer SOL to fuel the network uplink.</p>
+                </div>
+
+                <div class="silver-frame p-8 text-center hover:bg-[#111] transition duration-300 relative overflow-hidden group">
+                    <div class="absolute top-0 right-0 p-2 micro-text text-[#333] group-hover:text-white transition">03</div>
+                    <div class="w-12 h-12 mx-auto border border-[#444] rounded-full flex items-center justify-center mb-6 group-hover:border-white group-hover:shadow-[0_0_15px_white] transition">
+                        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                    </div>
+                    <h4 class="font-hud text-lg tracking-widest text-white border-b border-[#333] pb-2 mb-4">DEX LINK</h4>
+                    <p class="micro-text leading-relaxed">Access Raydium terminal. Input verified CA hash.</p>
+                </div>
+
+                <div class="silver-frame p-8 text-center bg-[#0a0000] border-red-900 transition duration-300 relative overflow-hidden group">
+                    <div class="absolute inset-0 border-[2px] border-red-600 opacity-0 group-hover:opacity-100 transition animate-pulse"></div>
+                    <div class="absolute top-0 right-0 p-2 micro-text text-red-900 group-hover:text-red-500 transition">04</div>
+                    <div class="w-12 h-12 mx-auto border border-red-900 rounded-full flex items-center justify-center mb-6 group-hover:border-red-500 group-hover:shadow-[0_0_15px_red] transition text-red-500">
+                        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                    </div>
+                    <h4 class="font-hud text-lg tracking-widests text-white border-b border-red-900 pb-2 mb-4">EXECUTE</h4>
+                    <p class="micro-text leading-relaxed text-gray-400">Swap SOL for $LOADING. Save your state.</p>
+                </div>
+
+            </div>
+        </div>
+    </section>
+
+    <!-- DIVIDER -->
+    <div class="game-divider">
+        <div class="divider-text">/// ESTABLISHING MARKET CONNECTION /// ESTABLISHING MARKET CONNECTION ///</div>
+    </div>
+
+    <!-- ================= CHART ================= -->
+    <section id="chart-section" class="relative py-32 px-6 bg-[#000] bg-dots z-10">
+        <div class="max-w-6xl mx-auto">
+            <div class="flex flex-col md:flex-row justify-between items-center md:items-end border-b border-[#333] pb-4 mb-10 gap-4">
+                <div>
+                    <h2 class="font-hud text-3xl text-white">COMMAND TERMINAL</h2>
+                    <p class="micro-text mt-2">LIVE MARKET DATA UPLINK</p>
+                </div>
+                <div class="micro-text text-white bg-[#111] px-4 py-2 border border-[#444] flex items-center gap-3">
+                    <div class="w-2 h-2 bg-green-500 animate-pulse rounded-full"></div> FEED SECURE
+                </div>
+            </div>
+
+            <div class="silver-frame p-2 bg-[#050505] relative">
+                <div class="bracket-tl"></div><div class="bracket-tr"></div>
+                <div class="bracket-bl"></div><div class="bracket-br"></div>
+                <div class="relative w-full pb-[100%] md:pb-[55%] overflow-hidden border border-[#222]">
+                    <iframe
+                        src="https://dexscreener.com/solana/5yaUQvv9AUcWyV2v1EDyu5472qFfGBxhNNuLFnh1pump?embed=1&loadChartSettings=0&chartLeftToolbar=0&chartTheme=dark&theme=dark&chartStyle=1&chartType=usd&interval=15"
+                        class="absolute top-0 left-0 w-full h-full filter contrast-125 grayscale-[10%] opacity-90"></iframe>
+                    <div class="absolute inset-0 pointer-events-none shadow-[inset_0_0_50px_rgba(0,0,0,1)] z-10"></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ================= FOOTER ================= -->
+    <footer class="py-20 px-6 text-center relative z-10 bg-black text-gray-600 border-t border-[#333]">
+        <h2 class="font-cinematic text-3xl text-gray-400 mb-2">$LOADING</h2>
+        <p class="micro-text mb-10">DIRECTED BY THE BLOCKCHAIN</p>
+        <p class="micro-text mb-2 text-[#444]">© 2024 $LOADING PROTOCOL. NO RESPONSIBILITY ACCEPTED FOR CORRUPTED FILES.</p>
+        <p class="micro-text text-[#444]">NOT FINANCIAL ADVICE. GAME OVER.</p>
+    </footer>
+
+    <script>
+        // Clock
+        setInterval(() => {
+            const now = new Date();
+            document.getElementById('sys-time').innerText = "SYS.T: " + now.toISOString().split('T')[1].replace('Z','');
+        }, 50);
+
+        // Copy CA
+        function copyCA() {
+            const ca = "5yaUQvv9AUcWyV2v1EDyu5472qFfGBxhNNuLFnh1pump";
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(ca).then(() => alert("SYSTEM: DATA HASH EXTRACTED."));
+            } else {
+                var ta = document.createElement("textarea"); ta.value = ca; ta.style.position = "fixed";
+                document.body.appendChild(ta); ta.focus(); ta.select();
+                try { document.execCommand('copy'); alert("SYSTEM: DATA HASH EXTRACTED."); } catch (err) {}
+                document.body.removeChild(ta);
+            }
+        }
+
+        // Generator
+        (function () {
+            const fileInput = document.getElementById('image-upload');
+            const previewImg = document.getElementById('base-image');
+            const genBtn = document.getElementById('btn-generate');
+            const finalImage = document.getElementById('ai-result-img');
+            const loadingState = document.getElementById('ai-loading');
+            const emptyState = document.getElementById('ai-placeholder');
+            const downloadBtn = document.getElementById('ai-download-btn');
+            const outputStatus = document.getElementById('output-status');
+            const consoleLogs = document.getElementById('console-logs');
+            const loadingStage = document.getElementById('loading-text-stage');
+
+            let uploadedBase64 = null;
+            const API_URL = '/api/generate';
+
+            const promptsList = [
+                {
+                    label: 'Default Cinematic',
+                    text: `Create a dark, cinematic video game title screen using the provided image as the main character. Preserve the original art style and keep the exact facial features of the person unchanged. Add a moody environment (dark alley, night city). Use cinematic lighting, fog, shadows. Include a professional game UI on the left: - NEW GAME - LOAD - OPTIONS. Dark color grading, ultra realistic, AAA game title screen quality, 4K.`
+                },
+                {
+                    label: 'New Style',
+                    text: `Create a highly detailed AAA video game title screen using the provided image as the main character, while strictly preserving the original art style and keeping the exact facial features, identity, and expression unchanged without any distortion. Place the character in a dark, atmospheric environment such as a rainy neon-lit cyberpunk street or an abandoned urban alley at night, with wet ground reflections, subtle rain, fog layers, and floating dust particles to enhance depth. Use cinematic lighting with a strong rim light behind the character, a soft key light illuminating the face, and deep shadows to create dramatic contrast, along with volumetric fog interacting naturally with light beams. Enhance realism with ultra high detail textures including skin pores, realistic fabric detail, environmental reflections, depth of field with slight background blur, subtle film grain, and chromatic aberration. Apply dark, moody color grading using a teal and orange or cold blue palette with high contrast and slightly desaturated cinematic tones. Add a professional, minimalist AAA-style game UI on the left side in a vertical layout featuring NEW GAME, LOAD, and OPTIONS in a thin modern sci-fi font, with a subtle glow or neon accent and a semi-transparent glass-like background panel. At the top of the screen, include a bold cinematic game title with a metallic or soft glowing effect. The final image should be ultra realistic, sharply focused on the character, rendered in 4K resolution, and deliver a polished, immersive, dark cinematic AAA game title screen quality.`
+                }
+            ];
+
+            let currentPrompt = promptsList[0].text;
+
+            const promptButtonsContainer = document.getElementById('prompt-buttons-container');
+            promptsList.forEach((p, i) => {
+                const btn = document.createElement('button');
+                btn.className = `px-6 py-2 border font-hud text-xs tracking-widest transition-colors ${i === 0 ? 'bg-red-900/40 border-red-500 text-white' : 'bg-black border-[#444] text-gray-400 hover:border-[#666] hover:text-white'}`;
+                btn.innerText = p.label;
+                btn.onclick = () => {
+                    Array.from(promptButtonsContainer.children).forEach(b => {
+                        b.className = 'px-6 py-2 border font-hud text-xs tracking-widest transition-colors bg-black border-[#444] text-gray-400 hover:border-[#666] hover:text-white';
+                    });
+                    btn.className = 'px-6 py-2 border font-hud text-xs tracking-widest transition-colors bg-red-900/40 border-red-500 text-white';
+                    currentPrompt = p.text;
+                };
+                promptButtonsContainer.appendChild(btn);
+            });
+
+            const fakeLogs = [
+                "> Allocating VRAM...", "> Initializing geometry shaders...",
+                "> Loading material textures [1042/1042]...", "> Applying cinematic lighting rig...",
+                "> Calculating dramatic shadows...", "> Rendering AAA post-processing...",
+                "> Injecting game UI elements...", "> Finalizing composite output..."
+            ];
+
+            fileInput.addEventListener('change', function (e) {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = function (ev) {
+                    uploadedBase64 = ev.target.result;
+                    previewImg.src = uploadedBase64;
+                    previewImg.classList.remove('hidden');
+                    document.getElementById('upload-label').innerText = "SUBJECT SECURED";
+                    emptyState.innerHTML = "<span class='font-hud text-green-500 tracking-[5px]'>READY TO COMPILE</span>";
+                };
+                reader.readAsDataURL(file);
+            });
+
+            function runFakeLogs() {
+                consoleLogs.innerHTML = "";
+                let i = 0;
+                const interval = setInterval(() => {
+                    if (i < fakeLogs.length) {
+                        consoleLogs.innerHTML += `<div>${fakeLogs[i]}</div>`;
+                        loadingStage.innerText = fakeLogs[i].replace('> ', '');
+                        i++;
+                    } else clearInterval(interval);
+                }, 800);
+            }
+
+            function showLoading() {
+                emptyState.classList.add('hidden');
+                finalImage.classList.add('hidden');
+                loadingState.classList.remove('hidden');
+                genBtn.disabled = true;
+                genBtn.innerHTML = 'ENGINE RUNNING...';
+                outputStatus.innerText = "PROCESSING";
+                outputStatus.classList.add('text-red-500', 'animate-pulse');
+                runFakeLogs();
+            }
+
+            function showResult(imageUrl) {
+                loadingState.classList.add('hidden');
+                finalImage.src = imageUrl;
+                finalImage.classList.remove('hidden');
+                downloadBtn.href = imageUrl;
+                downloadBtn.classList.remove('hidden');
+                genBtn.disabled = false;
+                genBtn.innerHTML = 'RENDER NEW SAVE';
+                outputStatus.innerText = "SUCCESS";
+                outputStatus.classList.remove('text-red-500', 'animate-pulse');
+                outputStatus.classList.add('text-green-500');
+            }
+
+            function showError(message) {
+                loadingState.classList.add('hidden');
+                emptyState.classList.remove('hidden');
+                emptyState.innerHTML = "<span class='font-hud text-red-500 tracking-[5px]'>SYSTEM ERROR</span>";
+                finalImage.classList.add('hidden');
+                downloadBtn.classList.add('hidden');
+                alert(`Error: ${message}`);
+                genBtn.disabled = false;
+                genBtn.innerHTML = 'RETRY COMPILE';
+                outputStatus.innerText = "FAILED";
+                outputStatus.classList.remove('animate-pulse');
+            }
+
+            genBtn.addEventListener('click', async function () {
+                if (!uploadedBase64) { alert('SYSTEM: UPLOAD SUBJECT IMAGE FIRST.'); return; }
+                showLoading();
+                try {
+                    const userTitle = document.getElementById('title-input').value.trim();
+                    let finalPrompt = currentPrompt;
+                    if (userTitle) {
+                        finalPrompt += ` Add the title "${userTitle}" prominently displayed on the image in a cinematic game title style.`;
+                    }
+
+                    const response = await fetch(API_URL, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ image: uploadedBase64, prompt: finalPrompt })
+                    });
+
+                    if (!response.ok) {
+                        const err = await response.json();
+                        throw new Error(err.error || `API Failed: ${response.status}`);
+                    }
+
+                    const data = await response.json();
+                    if (data.imageUrl) showResult(data.imageUrl);
+                    else throw new Error('CORRUPTED DATA — no image returned.');
+                } catch (error) {
+                    console.error(error);
+                    showError(error.message);
+                }
+            });
+        })();
+    </script>
+</body>
+</html>
